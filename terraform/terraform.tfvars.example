@@ -1,0 +1,18 @@
+aws_region = "eu-north-1"
+
+project_name = "starttech"
+
+vpc_cidr = "10.0.0.0/16"
+
+availability_zones = [
+  "eu-north-1a",
+  "eu-north-1b"
+]
+
+cluster_name    = "starttech-cluster"
+cluster_version = "1.34"
+
+# Replace this with a globally unique S3 bucket name before deployment.
+frontend_bucket_name = "starttech-frontend-bucket-adanasa"
+
+ecr_repository_name = "starttech-backend-api"
