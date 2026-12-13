@@ -19,6 +19,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   terraform:
@@ -38,10 +39,22 @@ jobs:
         with:
           terraform_version: 1.17.0
 
+      - name: Configure AWS credentials
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::685394895262:role/StartTechGitHubActionsRole
+          aws-region: eu-north-1
+
       - name: Check Terraform formatting
         run: terraform fmt -check -recursive
 
-      - name: Initialise Terraform
+      - name: Initialise Terraform with remote backend
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: terraform init -input=false
+
+      - name: Initialise Terraform without remote backend
+        if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
         run: terraform init -backend=false -input=false
 
       - name: Validate Terraform configuration
