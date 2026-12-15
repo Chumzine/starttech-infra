@@ -59,3 +59,7 @@ jobs:
 
       - name: Validate Terraform configuration
         run: terraform validate
+
+      - name: Apply Terraform configuration
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: terraform apply -auto-approve -input=false
