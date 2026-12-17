@@ -38,7 +38,8 @@
         "ec2:DeleteLaunchTemplateVersions",
         "ec2:ModifyLaunchTemplate",
         "ec2:CreateTags",
-        "ec2:DeleteTags"
+        "ec2:DeleteTags",
+        "ec2:RunInstances"
       ],
       "Resource": "*"
     },
@@ -68,6 +69,7 @@
         "s3:GetObject",
         "s3:PutObject",
         "s3:DeleteObject",
+        "s3:GetLifecycleConfiguration",
         "ecr:*"
       ],
       "Resource": "*"
@@ -141,6 +143,7 @@
             "eks.amazonaws.com",
             "eks-nodegroup.amazonaws.com",
             "elasticloadbalancing.amazonaws.com",
+            "elasticache.amazonaws.com",
             "autoscaling.amazonaws.com"
           ]
         }
