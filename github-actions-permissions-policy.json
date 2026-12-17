@@ -70,6 +70,7 @@
         "s3:PutObject",
         "s3:DeleteObject",
         "s3:GetLifecycleConfiguration",
+        "s3:GetReplicationConfiguration",
         "ecr:*"
       ],
       "Resource": "*"
