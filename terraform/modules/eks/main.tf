@@ -56,6 +56,10 @@ resource "aws_eks_cluster" "this" {
   name     = var.cluster_name
   role_arn = aws_iam_role.cluster.arn
   version  = var.cluster_version
+  access_config {
+    authentication_mode                         = "API"
+    bootstrap_cluster_creator_admin_permissions = false
+  }
 
   vpc_config {
     subnet_ids              = var.private_subnet_ids
@@ -74,12 +78,76 @@ resource "aws_eks_cluster" "this" {
   }
 }
 
+# Dedicated security group identifying EKS worker nodes
+resource "aws_security_group" "worker_nodes" {
+  name        = "${var.cluster_name}-worker-nodes-sg"
+  description = "Security group for EKS worker nodes"
+  vpc_id      = var.vpc_id
+
+  egress {
+    description = "Allow worker nodes to communicate with required services"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name      = "${var.cluster_name}-worker-nodes-sg"
+    Project   = var.project_name
+    ManagedBy = "Terraform"
+  }
+}
+
+# Grant GitHub Actions access to the EKS cluster
+resource "aws_eks_access_entry" "github_actions" {
+  cluster_name      = aws_eks_cluster.this.name
+  principal_arn     = var.github_actions_role_arn
+  type              = "STANDARD"
+  kubernetes_groups = []
+}
+
+# Allow GitHub Actions to manage resources in the default namespace
+resource "aws_eks_access_policy_association" "github_actions" {
+  cluster_name  = aws_eks_cluster.this.name
+  principal_arn = aws_eks_access_entry.github_actions.principal_arn
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSEditPolicy"
+
+  access_scope {
+    type       = "namespace"
+    namespaces = ["default"]
+  }
+}
+
+# Attach both the EKS cluster SG and dedicated worker-node SG
+resource "aws_launch_template" "worker_nodes" {
+  name_prefix = "${var.cluster_name}-worker-nodes-"
+  vpc_security_group_ids = [
+    aws_eks_cluster.this.vpc_config[0].cluster_security_group_id,
+    aws_security_group.worker_nodes.id
+  ]
+
+  tag_specifications {
+    resource_type = "instance"
+
+    tags = {
+      Name      = "${var.project_name}-worker-node"
+      Project   = var.project_name
+      ManagedBy = "Terraform"
+    }
+  }
+}
+
 # Managed worker-node group
 resource "aws_eks_node_group" "this" {
   cluster_name    = aws_eks_cluster.this.name
   node_group_name = "${var.project_name}-node-group"
   node_role_arn   = aws_iam_role.node_group.arn
   subnet_ids      = var.private_subnet_ids
+  launch_template {
+    id      = aws_launch_template.worker_nodes.id
+    version = aws_launch_template.worker_nodes.latest_version
+  }
 
   instance_types = [var.node_instance_type]
 

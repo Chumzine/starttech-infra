@@ -1,22 +1,21 @@
 # StartTech Infrastructure
 
-Infrastructure as Code (IaC) project for the StartTech application deployment assessment.
-
-The project uses Terraform to provision and manage AWS infrastructure for a containerised backend and static frontend application.
+This repository contains the Terraform configuration for deploying the StartTech application infrastructure on AWS.
 
 ## Architecture
 
-The planned AWS architecture includes:
+The infrastructure is designed with the following AWS services:
 
-- **Amazon VPC:** A dedicated VPC with public and private subnets across two Availability Zones.
-- **Internet Gateway:** Provides internet connectivity for public subnets.
-- **NAT Gateways:** One per Availability Zone, allowing resources in private subnets to access the internet.
-- **Amazon EKS:** Managed Kubernetes cluster running the backend application.
-- **Amazon ECR:** Private container registry for backend Docker images.
-- **Amazon S3:** Private bucket for frontend build files.
-- **Amazon CloudFront:** Serves the frontend through an S3 origin and routes API requests to the backend Application Load Balancer.
-- **Application Load Balancer:** Receives backend HTTP traffic and forwards it to the EKS worker nodes.
-- **Amazon ElastiCache:** Redis cache deployed in private subnets.
+- **VPC:** A `10.0.0.0/16` network across two Availability Zones, with public and private subnets.
+- **Internet Gateway and NAT Gateway:** The Internet Gateway provides internet connectivity for public subnets. A single NAT Gateway provides outbound internet access for resources in private subnets across both Availability Zones.
+- **Amazon EKS:** Hosts the Go backend using Kubernetes 1.34 and a managed node group with two `t3.medium` instances.
+- **Amazon ECR:** Stores backend Docker images.
+- **Amazon S3:** Stores the frontend build files in a private bucket.
+- **Application Load Balancer:** Routes HTTP traffic to the backend through Kubernetes NodePort `30080`.
+- **Amazon CloudFront:** Serves the frontend over HTTPS and forwards `/api/*` requests to the backend. It uses Origin Access Control (OAC) for the S3 origin and redirects SPA 403/404 errors to `/index.html`.
+- **Amazon ElastiCache:** Provides a private Redis cache with encryption in transit and at rest.
+
+CloudFront uses two origins: `S3-Frontend` and `ALB-Backend`. API caching is disabled, with headers, cookies and query strings forwarded to the backend.
 
 ## Repository Structure
 
@@ -29,129 +28,120 @@ starttech-infra/
 │   └── deploy-infrastructure.sh
 ├── terraform/
 │   ├── modules/
-│   │   ├── cdn/
-│   │   ├── database/
-│   │   ├── eks/
 │   │   ├── networking/
-│   │   └── storage/
+│   │   ├── eks/
+│   │   ├── storage/
+│   │   ├── cdn/
+│   │   └── database/
 │   ├── main.tf
-│   ├── outputs.tf
 │   ├── variables.tf
+│   ├── outputs.tf
 │   ├── versions.tf
 │   └── terraform.tfvars.example
 ├── terraform-bootstrap/
-│   ├── main.tf
-│   ├── outputs.tf
-│   ├── variables.tf
-│   └── versions.tf
 ├── .gitignore
 └── README.md
+```
 
-Prerequisites
-Install and configure the following tools:
-- Terraform 1.17.0 or a compatible version.
+## Terraform Modules
+
+| Module | Responsibility |
+|---|---|
+| networking | VPC, subnets, gateways and routing |
+| eks | EKS cluster, IAM roles and managed node group |
+| storage | Frontend S3 bucket and backend ECR repository |
+| cdn | Application Load Balancer and CloudFront distribution |
+| database | ElastiCache Redis and security group |
+
+## Prerequisites
+
+- An AWS account with the required permissions.
+- Terraform 1.17.0 or compatible version.
 - AWS CLI.
 - Git.
-- An AWS account with the IAM permissions required to provision the infrastructure.
-The AWS CLI must be configured with an authorised identity in the eu-north-1 region.
 
-Check your local installations:
+Check the installed tools:
+
+```bash
 terraform version
 aws --version
 git --version
 aws sts get-caller-identity
+```
 
+## Configuration and Deployment
 
-Terraform Configuration
-The main Terraform configuration is located in terraform/.
+1. Clone the repository:
 
-The infrastructure is organised into reusable modules:
-ModuleResponsibility
-networkingVPC, public/private subnets, Internet Gateway, NAT Gateways and routing
-eksEKS cluster, IAM roles and managed node group
-storageFrontend S3 bucket and backend ECR repository
-databaseRedis ElastiCache replication group and security group
-cdnApplication Load Balancer, CloudFront distribution and S3 origin access
+```bash
+git clone https://github.com/Chumzine/starttech-infra.git
+cd starttech-infra
+```
 
-Configure variables
-Create a local variables file from the example:
+2. Configure Terraform variables:
+
+```bash
 cp terraform/terraform.tfvars.example terraform/terraform.tfvars
+```
 
+Update the values, including a globally unique S3 bucket name.
 
-Edit terraform/terraform.tfvars and provide a globally unique frontend S3 bucket name.
+3. Initialise and validate Terraform:
 
-Do not commit terraform.tfvars. It is excluded by .gitignore.
-Initialise and validate
-From the repository root:
+```bash
 cd terraform
 terraform init
-terraform fmt -recursive
+terraform fmt -check -recursive
 terraform validate
+```
 
+4. Review the proposed infrastructure changes:
 
-Review an infrastructure plan
+```bash
 terraform plan
+```
 
+5. Deploy after approving the reviewed plan:
 
-Review all proposed changes before applying them.
+```bash
+terraform apply
+```
 
-Important: Applying the main configuration creates chargeable AWS resources, including EKS, NAT Gateways, ElastiCache and an Application Load Balancer.
-Terraform State
-The terraform-bootstrap/ directory contains a separate Terraform configuration for creating the S3 bucket intended to store the main infrastructure's remote state.
+The deployment workflow also runs formatting checks, validation and Terraform apply automatically when Terraform files are pushed to the `main` branch.
 
-The planned state bucket includes:
-- S3 versioning.
-- Server-side encryption.
-- Public access blocking.
-- Bucket ownership controls.
-- Terraform protection against accidental destruction.
-The bootstrap configuration has been prepared but the bucket has not yet been created. The main Terraform configuration must be connected to the remote state backend before automated infrastructure deployment is enabled.
+## Terraform State
 
-Terraform state files and local provider caches must never be committed to this repository.
-Continuous Integration and Deployment
-The GitHub Actions workflow is:
+The `terraform-bootstrap/` directory contains the configuration for the remote S3 state bucket.
 
-.github/workflows/infrastructure-deploy.yml
+The state bucket is configured with versioning, encryption, public access blocking and protection against accidental destruction.
 
-The current workflow:
-1. Runs on relevant Terraform changes to the main branch.
-2. Runs for pull requests targeting main.
-3. Supports manual execution.
-4. Checks Terraform formatting.
-5. Initialises Terraform without a remote backend.
-6. Validates the Terraform configuration.
-The workflow does not currently apply infrastructure. AWS OIDC authentication and remote state configuration must be completed before deployment automation is enabled.
-Deployment Script
-The deployment helper is located at:
+The main Terraform configuration uses remote state storage to support consistent infrastructure management.
 
-scripts/deploy-infrastructure.sh
+The bootstrap state bucket is managed separately and should be retained when destroying the application infrastructure.
 
-It is intended for controlled local infrastructure deployment after remote state has been configured.
+## CI/CD
 
-Follow the deployment instructions in this README and review the Terraform plan before approving any infrastructure changes.
-Security Considerations
-- Do not commit AWS credentials, access keys, private keys or application secrets.
-- Do not commit .env files or real .tfvars files.
+The GitHub Actions workflow is located at:
+
+`.github/workflows/infrastructure-deploy.yml`
+
+It uses GitHub Actions OIDC to authenticate with AWS without storing long-lived AWS access keys.
+
+On Terraform changes pushed to `main`, the workflow checks formatting, initialises Terraform, validates the configuration and applies the infrastructure. Pull requests run formatting checks and validation without applying changes. Manual workflow dispatch is available but does not currently trigger Terraform apply.
+
+## Security and Cost
+
+- Keep AWS credentials, application secrets, `.env` files and real `.tfvars` files out of Git.
 - Do not commit Terraform state or plan files.
-- Use IAM roles with least-privilege permissions.
-- Prefer GitHub Actions OIDC authentication over long-lived AWS access keys.
-- Keep the frontend S3 bucket private and serve its content through CloudFront.
-- Review IAM policies and security group rules before deployment.
-Cost Considerations
-The infrastructure contains resources that incur ongoing charges while running.
+- Use least-privilege IAM permissions.
+- Keep the frontend S3 bucket private.
+- Restrict Redis inbound traffic on port 6379 to the dedicated EKS worker-node security group.
+- Review Terraform plans before deployment.
 
-In particular:
-- EKS control plane.
-- EC2 worker nodes.
-- NAT Gateways and associated data processing.
-- Application Load Balancer.
-- ElastiCache Redis.
-- CloudFront requests and data transfer.
-- S3 storage and requests.
-Review AWS pricing for the selected region before deployment. Monitor resource usage and destroy resources when they are no longer required, after safely backing up any required data and Terraform state.
-Project Status
-This repository is under development for the StartTech infrastructure assessment.
+EKS, EC2, NAT Gateway, ElastiCache and the Application Load Balancer incur AWS charges. Destroy temporary infrastructure when it is no longer required, while preserving the Terraform state bucket and repository files.
 
-The Terraform modules have been created and validated locally. The remote state bucket, AWS deployment, GitHub OIDC authentication and full application CI/CD integration are still pending.
+## Project Status
 
-No main application infrastructure deployment is represented as completed by this repository's current configuration.
+The Terraform modules and infrastructure configuration have been implemented and validated locally. The GitHub Actions infrastructure workflow includes automatic deployment.
+
+The application CI pipelines have been tested successfully, with deployment steps intentionally skipped pending infrastructure provisioning. The Terraform configuration has passed local formatting and validation checks. AWS infrastructure provisioning and end-to-end integration testing remain pending.

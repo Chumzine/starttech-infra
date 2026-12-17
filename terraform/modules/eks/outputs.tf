@@ -34,3 +34,8 @@ output "node_group_autoscaling_group_names" {
     asg.name
   ]
 }
+
+output "worker_node_security_group_id" {
+  description = "Security group attached to EKS worker nodes"
+  value       = aws_security_group.worker_nodes.id
+}

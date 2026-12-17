@@ -80,9 +80,12 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
-# Allocate one Elastic IP for each Availability Zone
+# Allocate one Elastic IP for the NAT Gateway
 resource "aws_eip" "nat" {
-  for_each = local.public_subnets
+  for_each = {
+    for az, subnet in local.public_subnets :
+    az => subnet if az == var.availability_zones[0]
+  }
 
   domain = "vpc"
 
@@ -91,9 +94,12 @@ resource "aws_eip" "nat" {
   })
 }
 
-# Create one NAT Gateway in each public subnet
+# Create one NAT Gateway in the first Availability Zone
 resource "aws_nat_gateway" "this" {
-  for_each = local.public_subnets
+  for_each = {
+    for az, subnet in local.public_subnets :
+    az => subnet if az == var.availability_zones[0]
+  }
 
   allocation_id = aws_eip.nat[each.key].id
   subnet_id     = aws_subnet.public[each.key].id
@@ -113,7 +119,7 @@ resource "aws_route_table" "private" {
 
   route {
     cidr_block     = "0.0.0.0/0"
-    nat_gateway_id = aws_nat_gateway.this[each.key].id
+    nat_gateway_id = aws_nat_gateway.this[var.availability_zones[0]].id
   }
 
   tags = merge(local.common_tags, {

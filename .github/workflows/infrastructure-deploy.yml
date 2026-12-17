@@ -6,8 +6,6 @@ on:
       - main
     paths:
       - "terraform/**"
-      - ".github/workflows/infrastructure-deploy.yml"
-
   pull_request:
     branches:
       - main
@@ -40,7 +38,7 @@ jobs:
           terraform_version: 1.17.0
 
       - name: Configure AWS credentials
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: arn:aws:iam::685394895262:role/StartTechGitHubActionsRole
@@ -50,16 +48,16 @@ jobs:
         run: terraform fmt -check -recursive
 
       - name: Initialise Terraform with remote backend
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: terraform init -input=false
 
       - name: Initialise Terraform without remote backend
-        if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.ref != 'refs/heads/main'
         run: terraform init -backend=false -input=false
 
       - name: Validate Terraform configuration
         run: terraform validate
 
       - name: Apply Terraform configuration
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: terraform apply -auto-approve -input=false

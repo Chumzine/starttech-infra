@@ -57,6 +57,7 @@ resource "aws_elasticache_replication_group" "redis" {
   security_group_ids = [aws_security_group.redis.id]
 
   at_rest_encryption_enabled = true
+  transit_encryption_enabled = true
 
   tags = {
     Name      = var.redis_cluster_id

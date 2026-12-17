@@ -41,3 +41,13 @@ variable "max_size" {
   type        = number
   default     = 3
 }
+
+variable "github_actions_role_arn" {
+  description = "IAM role ARN used by GitHub Actions to access the EKS cluster"
+  type        = string
+}
+
+variable "vpc_id" {
+  description = "VPC ID where EKS worker nodes will run"
+  type        = string
+}
