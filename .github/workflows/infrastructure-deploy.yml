@@ -6,12 +6,16 @@ on:
       - main
     paths:
       - "terraform/**"
+      - ".github/workflows/infrastructure-deploy.yml"
+      - "github-actions-permissions-policy.json"
+
   pull_request:
     branches:
       - main
     paths:
       - "terraform/**"
       - ".github/workflows/infrastructure-deploy.yml"
+      - "github-actions-permissions-policy.json"
 
   workflow_dispatch:
 
