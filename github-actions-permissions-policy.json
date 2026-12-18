@@ -122,7 +122,10 @@
       "Sid": "ReadEKSNodeGroupServiceLinkedRole",
       "Effect": "Allow",
       "Action": "iam:GetRole",
-      "Resource": "arn:aws:iam::*:role/aws-service-role/eks-nodegroup.amazonaws.com/AWSServiceRoleForAmazonEKSNodegroup"
+      "Resource": [
+        "arn:aws:iam::*:role/AWSServiceRoleForAmazonEKSNodegroup",
+        "arn:aws:iam::*:role/aws-service-role/eks-nodegroup.amazonaws.com/AWSServiceRoleForAmazonEKSNodegroup"
+      ]
     },
     {
       "Sid": "PassStartTechRolesToAWSServices",
