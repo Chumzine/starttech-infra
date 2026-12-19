@@ -142,6 +142,19 @@ EKS, EC2, NAT Gateway, ElastiCache and the Application Load Balancer incur AWS c
 
 ## Project Status
 
-The Terraform modules and infrastructure configuration have been implemented and validated locally. The GitHub Actions infrastructure workflow includes automatic deployment.
+The StartTech AWS infrastructure has been successfully provisioned using Terraform and deployed through GitHub Actions.
 
-The application CI pipelines have been tested successfully, with deployment steps intentionally skipped pending infrastructure provisioning. The Terraform configuration has passed local formatting and validation checks. AWS infrastructure provisioning and end-to-end integration testing remain pending.
+The deployed environment includes:
+
+- A VPC with public and private subnets across two Availability Zones.
+- An Amazon EKS cluster running Kubernetes 1.34 with a managed node group.
+- Amazon ECR for backend container images.
+- An Application Load Balancer routing traffic to the backend Kubernetes service.
+- Amazon S3 and CloudFront for frontend hosting and content delivery.
+- Amazon ElastiCache Redis in private subnets.
+
+Both the infrastructure and application CI/CD workflows have completed successfully. The frontend is accessible through CloudFront, and backend authentication has been tested successfully.
+
+Infrastructure provisioning, automated deployment and initial application integration have been verified. Further application-level functional testing remains ongoing.
+
+The Terraform state bucket is maintained separately from the application infrastructure to preserve remote state.
